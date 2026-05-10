@@ -1,0 +1,18 @@
+# build
+node_modules
+.next
+out
+build
+
+# env
+.env*
+!.env.local.example
+
+# git / ide
+.git
+.gitignore
+*.md
+
+# misc
+.DS_Store
+*.log
