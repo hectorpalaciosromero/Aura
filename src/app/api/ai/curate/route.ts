@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CurationService } from "@/lib/ai";
-import { resolveToken, applyTokenCookies } from "@/lib/auth";
+import {
+  resolveToken,
+  applyTokenCookies,
+  unauthorizedResponse,
+} from "@/lib/auth";
 import type { CurationRequest } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
   const resolution = await resolveToken(request);
 
   if (!resolution) {
-    return NextResponse.json(
-      { error: "Not authenticated", code: "UNAUTHORIZED" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
   }
 
   try {

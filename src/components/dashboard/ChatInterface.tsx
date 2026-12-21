@@ -2,7 +2,8 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Loader2, Music2, ExternalLink, Plus, CheckCircle2, Moon, MonitorSmartphone, Sunset, Wind, Car, HeartCrack } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Send, Loader2, Music2, ExternalLink, Moon, MonitorSmartphone, Sunset, Wind, Car, HeartCrack } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatDuration } from "@/lib/utils";
 import type { SpotifyTrack } from "@/lib/types";
@@ -33,7 +34,14 @@ const suggestions = [
   { icon: HeartCrack, label: "Lo más melancólico", prompt: "Lo más melancólico de mi biblioteca", color: "text-rose-400" },
 ];
 
+let messageCounter = 0;
+function nextMessageId(): string {
+  messageCounter += 1;
+  return `msg-${messageCounter}`;
+}
+
 export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfaceProps) {
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -51,8 +59,8 @@ export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfa
 
     setInput("");
 
-    const userMsg: Message = { id: Date.now().toString(), role: "user", content: prompt };
-    const loadingMsg: Message = { id: `${Date.now() + 1}`, role: "ai", content: "", loading: true };
+    const userMsg: Message = { id: nextMessageId(), role: "user", content: prompt };
+    const loadingMsg: Message = { id: nextMessageId(), role: "ai", content: "", loading: true };
 
     setMessages((prev) => [...prev, userMsg, loadingMsg]);
     setIsLoading(true);
@@ -64,7 +72,16 @@ export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfa
         body: JSON.stringify({ prompt, tracks }),
       });
 
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Error al procesar tu solicitud.");
+      }
 
       setMessages((prev) =>
         prev.map((m) =>
@@ -80,15 +97,17 @@ export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfa
             : m
         )
       );
-    } catch {
+    } catch (err) {
+      const errorText =
+        err instanceof Error ? err.message : "Error al procesar. Intenta de nuevo.";
       setMessages((prev) =>
         prev.map((m) =>
           m.id === loadingMsg.id
-            ? { ...m, loading: false, content: "Error al procesar. Intenta de nuevo." }
+            ? { ...m, loading: false, content: errorText }
             : m
         )
       );
-      toast.error("Error al conectar con la IA");
+      toast.error(errorText);
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();
@@ -112,7 +131,17 @@ export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfa
         }),
       });
 
+      if (res.status === 401) {
+        toast.dismiss(toastId);
+        router.replace("/login");
+        return;
+      }
+
       const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Error al crear la playlist");
+      }
 
       setMessages((prev) =>
         prev.map((m) => (m.id === msg.id ? { ...m, playlistUrl: data.url } : m))
@@ -124,8 +153,11 @@ export default function ChatInterface({ tracks, onPlaylistCreated }: ChatInterfa
       });
 
       onPlaylistCreated?.();
-    } catch {
-      toast.error("Error al crear la playlist", { id: toastId });
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Error al crear la playlist",
+        { id: toastId }
+      );
     } finally {
       setSavingId(null);
     }

@@ -1,19 +1,25 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { SpotifyService } from "@/lib/spotify";
-import { SPOTIFY_SCOPES } from "@/lib/config";
+import { COOKIE_NAMES, SPOTIFY_SCOPES } from "@/lib/config";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const url = SpotifyService.getAuthorizationUrl(SPOTIFY_SCOPES);
-    return NextResponse.redirect(url);
-  } catch (error) {
-    console.error("[Spotify Auth Init Error]", error);
-    return new NextResponse(
-      JSON.stringify({ 
-        error: "Internal Server Error", 
-        message: error instanceof Error ? error.message : "Unknown error" 
-      }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
+    const state = SpotifyService.generateState();
+    const url = SpotifyService.getAuthorizationUrl(SPOTIFY_SCOPES, state);
+    const response = NextResponse.redirect(url);
+
+    response.cookies.set(
+      COOKIE_NAMES.OAUTH_STATE,
+      state,
+      SpotifyService.getCookieOptions(60 * 10)
     );
+
+    return response;
+  } catch (error) {
+    console.error(
+      "[Spotify Auth Init Error]",
+      error instanceof Error ? error.message : "Unknown configuration error"
+    );
+    return NextResponse.redirect(new URL("/login?error=config_error", request.url));
   }
 }

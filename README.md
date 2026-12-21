@@ -107,7 +107,7 @@ src/
 | Protección de rutas | Edge Proxy (sub-ms, zero cold start) |
 | Endpoints de IA | Requieren sesión autenticada de Spotify |
 | Refresh silencioso | Auto-refresh transparente en cada API call |
-| Scopes de Spotify | Mínimo privilegio: `user-library-read` + `playlist-modify-*` |
+| Scopes de Spotify | Mínimo privilegio: `user-library-read` + `playlist-modify-private` |
 
 Ningún token se almacena en `localStorage` ni se expone al cliente.
 
@@ -118,7 +118,7 @@ Ningún token se almacena en `localStorage` ni se expone al cliente.
 ### Requisitos
 
 - Node.js 20+
-- [Spotify Developer App](https://developer.spotify.com/dashboard)
+- [Spotify Developer App](https://developer.spotify.com/dashboard) *(el dueño de la app en Personal Tier requiere Spotify Premium y hasta 5 usuarios en User Management)*
 - API Key de [Google AI Studio](https://aistudio.google.com/apikey) *(opcional)*
 
 ### Instalación
@@ -136,17 +136,17 @@ Edita `.env.local` con tus credenciales:
 ```env
 SPOTIFY_CLIENT_ID=
 SPOTIFY_CLIENT_SECRET=
-SPOTIFY_REDIRECT_URI=http://localhost:3000/api/auth/callback
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:3000/api/auth/callback
 GEMINI_API_KEY=
-NEXT_PUBLIC_BASE_URL=http://localhost:3000
+NEXT_PUBLIC_BASE_URL=http://127.0.0.1:3000
 ```
 
-> El `SPOTIFY_REDIRECT_URI` debe coincidir **exactamente** con el registrado en tu [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) → App Settings → Redirect URIs.
+> El `SPOTIFY_REDIRECT_URI` debe coincidir **exactamente** con el registrado en tu [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) → App Settings → Redirect URIs. Spotify no permite `localhost`: usa `http://127.0.0.1:3000/api/auth/callback` en local y `https://...` en producción.
 
 ### Ejecutar
 
 ```bash
-npm run dev          # Desarrollo (Turbopack) → http://localhost:3000
+npm run dev          # Desarrollo (Turbopack) → http://127.0.0.1:3000
 npm run build        # Build de producción
 npm run lint         # ESLint
 ```
@@ -174,9 +174,9 @@ docker build -t aura .
 docker run -p 3000:3000 \
   -e SPOTIFY_CLIENT_ID=xxx \
   -e SPOTIFY_CLIENT_SECRET=xxx \
-  -e SPOTIFY_REDIRECT_URI=http://localhost:3000/api/auth/callback \
+  -e SPOTIFY_REDIRECT_URI=http://127.0.0.1:3000/api/auth/callback \
   -e GEMINI_API_KEY=xxx \
-  -e NEXT_PUBLIC_BASE_URL=http://localhost:3000 \
+  -e NEXT_PUBLIC_BASE_URL=http://127.0.0.1:3000 \
   aura
 ```
 

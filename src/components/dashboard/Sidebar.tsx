@@ -2,7 +2,6 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Music,
   MessageSquare,
   Heart,
   Library,
@@ -145,7 +144,9 @@ export default function Sidebar({ activeTab, onTabChange, user, libraryCount }: 
                   <p className="text-sm font-medium truncate">{user.name}</p>
                   <div className="flex items-center gap-1 mt-0.5">
                     <SpotifyIcon className="w-3 h-3 text-spotify" />
-                    <p className="text-[11px] text-text-muted">Spotify Premium</p>
+                    <p className="text-[11px] text-text-muted capitalize">
+                      {user.product ? `Spotify ${user.product}` : "Conectado con Spotify"}
+                    </p>
                   </div>
                 </motion.div>
               )}

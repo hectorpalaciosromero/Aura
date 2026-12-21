@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SpotifyService } from "@/lib/spotify";
-import { resolveToken, applyTokenCookies } from "@/lib/auth";
+import {
+  resolveToken,
+  applyTokenCookies,
+  unauthorizedResponse,
+  spotifyErrorResponse,
+} from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const resolution = await resolveToken(request);
 
   if (!resolution) {
-    return NextResponse.json(
-      { error: "Not authenticated", code: "UNAUTHORIZED" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
   }
 
   try {
@@ -24,11 +26,13 @@ export async function GET(request: NextRequest) {
 
     return response;
   } catch (error) {
-    const status = (error as { statusCode?: number }).statusCode || 500;
-    console.error("[GET /api/spotify/me]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch profile", code: "SPOTIFY_API_ERROR" },
-      { status }
+    console.error(
+      "[GET /api/spotify/me]",
+      error instanceof Error ? error.message : error
+    );
+    return spotifyErrorResponse(
+      error,
+      "No se pudo conectar con tu cuenta de Spotify."
     );
   }
 }

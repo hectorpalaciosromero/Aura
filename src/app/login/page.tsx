@@ -17,7 +17,10 @@ const perks = [
 
 const ERROR_MESSAGES: Record<string, string> = {
   access_denied: "Has cancelado la autorización con Spotify. Inténtalo de nuevo cuando estés listo.",
-  token_failed: "Error al conectar con Spotify. Por favor, inténtalo de nuevo.",
+  token_failed: "Error al conectar con Spotify. Verifica el Redirect URI en tu Spotify Developer Dashboard e inténtalo de nuevo.",
+  config_error: "Falta configurar las credenciales reales de Spotify en .env.local o el Redirect URI usa localhost (Spotify exige http://127.0.0.1:3000/api/auth/callback).",
+  state_mismatch: "La sesión de autorización expiró o no coincide. Inténtalo de nuevo.",
+  oauth_error: "Spotify devolvió un error durante la autorización. Inténtalo de nuevo.",
 };
 
 function LoginContent() {
@@ -145,7 +148,7 @@ function LoginContent() {
           <div className="glass-sm rounded-xl p-4 space-y-2.5 mb-6">
             {[
               { icon: Eye, text: "Leer tus canciones guardadas", ok: true },
-              { icon: Music, text: "Crear playlists nuevas", ok: true },
+              { icon: Music, text: "Crear playlists privadas nuevas", ok: true },
               { icon: Shield, text: "Eliminar o modificar música", ok: false },
             ].map((p, i) => (
               <div key={i} className="flex items-center gap-2.5 text-[12px]">

@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Loader2, AlertCircle, RefreshCw, Sparkles } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { SpotifyTrack, SpotifyUserProfile } from "@/lib/types";
 import Sidebar from "@/components/dashboard/Sidebar";
@@ -13,58 +14,116 @@ import { SpotifyIcon } from "@/components/icons/BrandIcons";
 
 type Tab = "chat" | "library" | "playlists";
 
+type DashboardFetchResult =
+  | { unauthorized: true }
+  | { unauthorized: false; user: SpotifyUserProfile; tracks: SpotifyTrack[] };
+
+async function fetchSpotifyDashboard(
+  onProgress: (message: string) => void,
+  signal?: AbortSignal
+): Promise<DashboardFetchResult> {
+  const meRes = await fetch("/api/spotify/me", { signal });
+
+  if (!meRes.ok) {
+    if (meRes.status === 401) {
+      return { unauthorized: true };
+    }
+    const errBody = await meRes.json().catch(() => null);
+    throw new Error(
+      errBody?.error || "No se pudo conectar con tu cuenta de Spotify"
+    );
+  }
+
+  const user: SpotifyUserProfile = await meRes.json();
+  onProgress("Descargando tu biblioteca...");
+
+  const likedRes = await fetch("/api/spotify/liked", { signal });
+
+  if (!likedRes.ok) {
+    if (likedRes.status === 401) {
+      return { unauthorized: true };
+    }
+    const errBody = await likedRes.json().catch(() => null);
+    throw new Error(
+      errBody?.error || "No se pudieron cargar tus canciones"
+    );
+  }
+
+  const likedData = await likedRes.json();
+  return { unauthorized: false, user, tracks: likedData.tracks };
+}
+
 export default function DashboardPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("chat");
   const [tracks, setTracks] = useState<SpotifyTrack[]>([]);
   const [user, setUser] = useState<SpotifyUserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState("Conectando con Spotify...");
 
-  const fetchData = useCallback(async () => {
+  const handleRetry = useCallback(() => {
     setLoading(true);
     setError(null);
+    setProgress("Conectando con Spotify...");
 
-    try {
-      setProgress("Conectando con Spotify...");
-      const meRes = await fetch("/api/spotify/me");
-
-      if (!meRes.ok) {
-        if (meRes.status === 401) {
-          window.location.href = "/login";
+    fetchSpotifyDashboard((msg) => setProgress(msg))
+      .then((result) => {
+        if (result.unauthorized) {
+          router.replace("/login");
           return;
         }
-        throw new Error("No se pudo conectar con tu cuenta de Spotify");
-      }
-
-      setUser(await meRes.json());
-
-      setProgress("Descargando tu biblioteca...");
-      const likedRes = await fetch("/api/spotify/liked");
-
-      if (!likedRes.ok) {
-        if (likedRes.status === 401) {
-          window.location.href = "/login";
-          return;
-        }
-        throw new Error("No se pudieron cargar tus canciones");
-      }
-
-      const likedData = await likedRes.json();
-      setTracks(likedData.tracks);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Error al cargar datos de Spotify"
-      );
-    } finally {
-      setLoading(false);
-      setProgress("");
-    }
-  }, []);
+        setUser(result.user);
+        setTracks(result.tracks);
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error ? err.message : "Error al cargar datos de Spotify"
+        );
+      })
+      .finally(() => {
+        setLoading(false);
+        setProgress("");
+      });
+  }, [router]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const result = await fetchSpotifyDashboard(
+          (msg) => {
+            if (!controller.signal.aborted) setProgress(msg);
+          },
+          controller.signal
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (result.unauthorized) {
+          router.replace("/login");
+          return;
+        }
+
+        setUser(result.user);
+        setTracks(result.tracks);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(
+          err instanceof Error ? err.message : "Error al cargar datos de Spotify"
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setProgress("");
+        }
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [router]);
 
   if (loading) {
     return (
@@ -114,7 +173,7 @@ export default function DashboardPage() {
           Error de conexión
         </h2>
         <p className="text-sm text-text-secondary mb-8 max-w-md text-center">{error}</p>
-        <button onClick={fetchData} className="btn-glass">
+        <button onClick={handleRetry} className="btn-glass">
           <RefreshCw className="w-4 h-4" />
           Reintentar
         </button>

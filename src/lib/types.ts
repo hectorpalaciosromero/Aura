@@ -17,15 +17,15 @@ export interface SpotifyTrack {
 export interface SpotifyUserProfile {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   image: string;
-  country: string;
-  product: string;
+  country?: string;
+  product?: string;
 }
 
 export interface SpotifyTokenPayload {
   access_token: string;
-  refresh_token: string;
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
   scope: string;
@@ -78,7 +78,8 @@ export class AppError extends Error {
   constructor(
     message: string,
     public readonly statusCode: number = 500,
-    public readonly code: string = "INTERNAL_ERROR"
+    public readonly code: string = "INTERNAL_ERROR",
+    public readonly retryAfter?: number
   ) {
     super(message);
     this.name = "AppError";
@@ -92,7 +93,12 @@ export class AppError extends Error {
     return new AppError(message, 400, "BAD_REQUEST");
   }
 
-  static spotifyError(message: string, status: number) {
-    return new AppError(message, status, "SPOTIFY_API_ERROR");
+  static spotifyError(
+    message: string,
+    status: number,
+    code = "SPOTIFY_API_ERROR",
+    retryAfter?: number
+  ) {
+    return new AppError(message, status, code, retryAfter);
   }
 }

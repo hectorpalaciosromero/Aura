@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SpotifyService } from "@/lib/spotify";
-import { resolveToken, applyTokenCookies } from "@/lib/auth";
+import {
+  resolveToken,
+  applyTokenCookies,
+  unauthorizedResponse,
+  spotifyErrorResponse,
+} from "@/lib/auth";
 import type { CreatePlaylistRequest } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
   const resolution = await resolveToken(request);
 
   if (!resolution) {
-    return NextResponse.json(
-      { error: "Not authenticated", code: "UNAUTHORIZED" },
-      { status: 401 }
-    );
+    return unauthorizedResponse();
   }
 
   try {
@@ -18,14 +20,14 @@ export async function POST(request: NextRequest) {
 
     if (!body.name?.trim()) {
       return NextResponse.json(
-        { error: "Playlist name is required", code: "VALIDATION_ERROR" },
+        { error: "El nombre de la playlist es obligatorio.", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (!body.trackUris?.length) {
       return NextResponse.json(
-        { error: "At least one track URI is required", code: "VALIDATION_ERROR" },
+        { error: "Se requiere al menos una canción.", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -45,10 +47,13 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error) {
-    console.error("[POST /api/spotify/playlist]", error);
-    return NextResponse.json(
-      { error: "Failed to create playlist", code: "SPOTIFY_API_ERROR" },
-      { status: 500 }
+    console.error(
+      "[POST /api/spotify/playlist]",
+      error instanceof Error ? error.message : error
+    );
+    return spotifyErrorResponse(
+      error,
+      "No se pudo crear la playlist en Spotify."
     );
   }
 }
